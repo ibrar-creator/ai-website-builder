@@ -12,7 +12,7 @@ router.get("/", (req, res) => {
     success: databaseConnected,
     message: databaseConnected
       ? "AI Website Builder API is healthy"
-      : "Database connection unavailable",
+      : "Database connection is unavailable",
 
     services: {
       api: "running",
