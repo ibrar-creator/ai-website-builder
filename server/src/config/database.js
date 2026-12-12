@@ -9,7 +9,7 @@ export const connectDB = async () => {
     });
 
     console.log(
-      `MongoDB Connected: ${connection.connection.host}`
+      `MongoDB is Connected: ${connection.connection.host}`
     );
 
     return connection;
