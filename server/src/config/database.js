@@ -5,7 +5,7 @@ import { env } from "./env.js";
 export const connectDB = async () => {
   try {
     const connection = await mongoose.connect(env.MONGODB_URI, {
-      serverSelectionTimeoutMS: 10000,
+      serverSelectionTimeoutMS: 1000,
     });
 
     console.log(
