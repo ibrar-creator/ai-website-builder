@@ -19,7 +19,7 @@ const envSchema = z.object({
 const result = envSchema.safeParse(process.env);
 
 if (!result.success) {
-  console.error("Environment validation failed:");
+  console.error("Environment validation is failed:");
   console.error(result.error.flatten().fieldErrors);
   process.exit(1);
 }
