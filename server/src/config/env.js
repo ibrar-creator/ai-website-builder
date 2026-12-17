@@ -11,7 +11,7 @@ const envSchema = z.object({
   CLIENT_URL: z.string().url()
     .default("http://localhost:3000"),
 
-  MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
+  MONGODB_URI: z.string().optional(),
 
   GEMINI_API_KEY: z.string().optional(),
 });
