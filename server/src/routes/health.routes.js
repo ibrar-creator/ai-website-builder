@@ -1,6 +1,7 @@
 
 import { Router } from "express";
 import mongoose from "mongoose";
+import { env } from "../config/env.js";
 
 const router = Router();
 
@@ -15,6 +16,9 @@ router.get("/", (req, res) => {
     services: {
       api: "running",
       database: databaseConnected ? "connected" : "disconnected",
+      ai: env.GEMINI_API_KEY
+        ? { configured: true, model: env.GEMINI_MODEL }
+        : { configured: false, mode: "local" },
     },
 
     timestamp: new Date().toISOString(),

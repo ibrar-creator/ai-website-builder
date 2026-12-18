@@ -14,3 +14,25 @@ export const generatedContentSchema = z.object({
   navItems: z.array(z.string().trim().min(1).max(20)).length(3),
   benefits: z.array(z.string().trim().min(1).max(40)).length(3),
 });
+
+export const normalizeGeneratedContent = (candidate, fallback) => {
+  const content = candidate && typeof candidate === "object" && !Array.isArray(candidate)
+    ? candidate
+    : {};
+
+  const read = (key, schema, defaultValue) => {
+    const result = schema.safeParse(content[key]);
+    return result.success ? result.data : defaultValue;
+  };
+
+  return generatedContentSchema.parse({
+    name: read("name", generatedContentSchema.shape.name, fallback.name),
+    eyebrow: read("eyebrow", generatedContentSchema.shape.eyebrow, fallback.eyebrow),
+    title: read("title", generatedContentSchema.shape.title, fallback.title),
+    accent: read("accent", generatedContentSchema.shape.accent, fallback.accent),
+    description: read("description", generatedContentSchema.shape.description, fallback.description),
+    ctaLabel: read("ctaLabel", generatedContentSchema.shape.ctaLabel, fallback.ctaLabel),
+    navItems: read("navItems", generatedContentSchema.shape.navItems, fallback.navItems),
+    benefits: read("benefits", generatedContentSchema.shape.benefits, fallback.benefits),
+  });
+};

@@ -1,6 +1,13 @@
 
-import "dotenv/config";
+import { config as loadEnv } from "dotenv";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
+
+const configDirectory = dirname(fileURLToPath(import.meta.url));
+
+loadEnv({ path: resolve(configDirectory, "../../.env") });
+loadEnv({ path: resolve(configDirectory, "../.env") });
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"])

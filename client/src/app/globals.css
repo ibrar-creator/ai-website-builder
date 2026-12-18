@@ -337,6 +337,13 @@ button {
   line-height: 1.45;
 }
 
+.generation-notice {
+  margin: 8px 2px 0;
+  color: #77776f;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
 .generate-button span:not(.spinner) {
   display: grid;
   width: 18px;
@@ -568,10 +575,36 @@ button {
   height: 100%;
   background: #f3f1e8;
   color: #252821;
-  overflow: hidden;
+  overflow: auto;
+  scroll-behavior: smooth;
+  scrollbar-color: #9c9f91 transparent;
+  scrollbar-width: thin;
+}
+
+.preview-site::-webkit-scrollbar {
+  width: 9px;
+}
+
+.preview-site::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: #9c9f91;
+  background-clip: padding-box;
+}
+
+.preview-site::-webkit-scrollbar-thumb:hover {
+  background: #73776a;
+  background-clip: padding-box;
+}
+
+.preview-site::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .preview-nav {
+  position: sticky;
+  z-index: 2;
+  top: 0;
   display: grid;
   height: 58px;
   grid-template-columns: 1fr auto 1fr;
@@ -579,6 +612,7 @@ button {
   border-bottom: 1px solid rgb(60 68 48 / 10%);
   padding: 0 38px;
   font-size: 10px;
+  background: inherit;
 }
 
 .preview-nav strong {
@@ -593,15 +627,18 @@ button {
 }
 
 .preview-nav a {
+  color: inherit;
   text-decoration: none;
 }
 
-.preview-nav button {
+.preview-nav .nav-cta {
   justify-self: end;
-  border: 0;
-  background: transparent;
-  color: inherit;
   font-size: 10px;
+}
+
+.preview-nav a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .preview-hero {
@@ -636,7 +673,17 @@ button {
   line-height: 0.92;
 }
 
-.hero-copy button {
+.hero-copy .hero-description {
+  max-width: 330px;
+  margin: 14px 0 0;
+  color: #707368;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.6;
+}
+
+.hero-copy .hero-cta {
   display: flex;
   width: fit-content;
   align-items: center;
@@ -648,16 +695,17 @@ button {
   color: #34382e;
   padding: 0 0 7px;
   font-size: 10px;
+  text-decoration: none;
 }
 
-.hero-copy button span {
+.hero-copy .hero-cta span {
   display: grid;
   width: 16px;
   height: 16px;
   place-items: center;
 }
 
-.hero-copy button svg {
+.hero-copy .hero-cta svg {
   width: 13px;
   fill: none;
   stroke: currentColor;
@@ -766,6 +814,44 @@ button {
   font-size: 8px;
 }
 
+.preview-content-section {
+  display: flex;
+  min-height: 250px;
+  flex-direction: column;
+  justify-content: center;
+  border-top: 1px solid rgb(60 68 48 / 10%);
+  padding: 36px 12%;
+  scroll-margin-top: 58px;
+}
+
+.preview-content-section > p:first-child {
+  margin: 0 0 12px;
+  color: #747b69;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.preview-content-section h2 {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: clamp(30px, 3vw, 46px);
+  font-weight: 400;
+  letter-spacing: -0.04em;
+}
+
+.preview-content-section > p:not(:first-child) {
+  max-width: 440px;
+  color: #707368;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.preview-content-section strong {
+  margin-top: 8px;
+  font-size: 10px;
+}
+
 .theme-1 {
   background: #eeebed;
   color: #393438;
@@ -773,6 +859,10 @@ button {
 
 .theme-1 .preview-nav {
   border-bottom-color: rgb(57 52 56 / 10%);
+}
+
+.theme-1 .preview-content-section {
+  border-top-color: rgb(57 52 56 / 10%);
 }
 
 .theme-1 .hero-art {
@@ -811,6 +901,10 @@ button {
 
 .theme-2 .preview-products {
   background: #dde7e7;
+}
+
+.theme-2 .preview-content-section {
+  border-top-color: rgb(38 52 58 / 10%);
 }
 
 .generating-overlay {
@@ -901,14 +995,12 @@ button {
 
   .preview-nav {
     padding: 0 18px;
+    grid-template-columns: 1fr auto 1fr;
   }
 
   .preview-nav div {
-    display: none;
-  }
-
-  .preview-nav {
-    grid-template-columns: 1fr 1fr;
+    display: flex;
+    gap: 8px;
   }
 
   .preview-hero {

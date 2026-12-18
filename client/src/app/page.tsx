@@ -2,20 +2,9 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
+import { createLocalWebsite, type GeneratedWebsite } from "../lib/local-generator";
 
 type Device = "desktop" | "tablet" | "mobile";
-type GeneratedWebsite = {
-  id: string;
-  name: string;
-  eyebrow: string;
-  title: string;
-  accent: string;
-  description: string;
-  ctaLabel: string;
-  navItems: string[];
-  benefits: string[];
-  generatedBy: "gemini" | "local";
-};
 
 const icons = {
   sparkles: (
@@ -47,6 +36,7 @@ const templates = [
     name: "Sage",
     label: "Wellness",
     accent: "#98c78a",
+    description: "Thoughtful essentials made with ingredients from nature.",
     eyebrow: "BOTANICAL FORMULAS",
     title: "Care for skin, naturally.",
     ctaLabel: "Explore collection",
@@ -58,6 +48,7 @@ const templates = [
     name: "Studio",
     label: "Creative",
     accent: "#ec9bdb",
+    description: "An independent studio bringing brave ideas to life.",
     eyebrow: "INDEPENDENT CREATIVE STUDIO",
     title: "Ideas made visible.",
     ctaLabel: "Discover our work",
@@ -69,6 +60,7 @@ const templates = [
     name: "Launch",
     label: "Technology",
     accent: "#62b7dd",
+    description: "A simpler way for ambitious teams to move forward.",
     eyebrow: "FUTURE-READY SOFTWARE",
     title: "Build what comes next.",
     ctaLabel: "Explore the platform",
@@ -89,6 +81,7 @@ export default function Home() {
   const [history, setHistory] = useState<string[]>([]);
   const [generatedSite, setGeneratedSite] = useState<GeneratedWebsite | null>(null);
   const [generationError, setGenerationError] = useState("");
+  const [generationNotice, setGenerationNotice] = useState("");
 
   const selected = templates[selectedTemplate];
   const preview = generatedSite?.id === selected.id
@@ -101,16 +94,28 @@ export default function Home() {
     setIsGenerating(true);
     setPublished(false);
     setGenerationError("");
+    setGenerationNotice("");
 
     try {
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/generate`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt }),
-        },
-      );
+      let response: Response;
+      try {
+        response = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/generate`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt }),
+          },
+        );
+      } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+        const localWebsite = createLocalWebsite(prompt, templates);
+        setGeneratedSite(localWebsite);
+        setSelectedTemplate(Math.max(0, templates.findIndex((item) => item.id === localWebsite.id)));
+        setGenerationNotice("API is offline. Showing a local preview; start the backend to enable Gemini generation.");
+        return;
+      }
+
       const result = (await response.json()) as {
         success?: boolean;
         message?: string;
@@ -122,6 +127,12 @@ export default function Home() {
 
       setGeneratedSite(result.data);
       setSelectedTemplate(Math.max(0, templates.findIndex((item) => item.id === result.data?.id)));
+      if (result.data.generatedBy === "local") {
+        setGenerationNotice(
+          result.data.generationWarning ||
+          "Preview generated locally. Add a Gemini API key to enable AI-generated content.",
+        );
+      }
     } catch (error) {
       setGenerationError(
         error instanceof Error
@@ -147,6 +158,7 @@ export default function Home() {
           setSelectedTemplate(0);
           setGeneratedSite(null);
           setGenerationError("");
+          setGenerationNotice("");
         }}>
           <span>{icons.plus}</span>
           New project
@@ -222,6 +234,7 @@ export default function Home() {
               )}
             </button>
             {generationError && <p className="generation-error" role="alert">{generationError}</p>}
+            {generationNotice && <p className="generation-notice" role="status">{generationNotice}</p>}
 
             <div className="templates-heading">
               <h2>Style</h2>
@@ -284,18 +297,21 @@ export default function Home() {
                 <nav className="preview-nav">
                   <strong>{preview.name}</strong>
                   <div>
-                    {preview.navItems.map((item) => <a key={item}>{item}</a>)}
+                    {preview.navItems.map((item, index) => (
+                      <a href={`#preview-section-${index}`} key={item}>{item}</a>
+                    ))}
                   </div>
-                  <button>{preview.ctaLabel}</button>
+                  <a className="nav-cta" href="#preview-section-0">{preview.ctaLabel}</a>
                 </nav>
                 <section className="preview-hero">
                   <div className="hero-copy">
                     <p>{preview.eyebrow}</p>
                     <h2>{preview.title}</h2>
-                    <button>
+                    <p className="hero-description">{preview.description}</p>
+                    <a className="hero-cta" href="#preview-section-0">
                       {preview.ctaLabel}
                       <span>{icons.arrow}</span>
-                    </button>
+                    </a>
                   </div>
                   <div className="hero-art" aria-label="Website preview artwork">
                     <div className="art-shape one" style={{ backgroundColor: preview.accent }} />
@@ -322,6 +338,20 @@ export default function Home() {
                     <strong>{preview.benefits[2]}</strong>
                   </div>
                 </section>
+                <div className="preview-sections">
+                  {preview.navItems.map((item, index) => (
+                    <section
+                      className="preview-content-section"
+                      id={`preview-section-${index}`}
+                      key={item}
+                    >
+                      <p>DISCOVER {preview.name.toUpperCase()}</p>
+                      <h2>{item}</h2>
+                      <p>{preview.description}</p>
+                      <strong>{preview.benefits[index]}</strong>
+                    </section>
+                  ))}
+                </div>
               </div>
             </div>
           </section>

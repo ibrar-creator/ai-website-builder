@@ -1,5 +1,5 @@
 import { env } from "../config/env.js";
-import { generatedContentSchema } from "../schemas/generate.schema.js";
+import { normalizeGeneratedContent } from "../schemas/generate.schema.js";
 import { AppError } from "../utils/app-error.js";
 
 const templates = [
@@ -47,54 +47,118 @@ const templates = [
 const getTemplate = (prompt) =>
   templates.find((template) => template.category.test(prompt)) || templates[0];
 
+const getSubject = (prompt) => {
+  const cleaned = prompt.trim().replace(/[.!?]+$/, "");
+  const match = cleaned.match(
+    /(?:website|web\s?page|landing\s?page|site|homepage)\s+(?:for|about)\s+(.+)$/i,
+  );
+  const subject = (match?.[1] || cleaned)
+    .replace(/^(?:please\s+)?(?:create|build|design|make|generate)\s+/i, "")
+    .replace(/^(?:a|an|the)\s+(?:website|web\s?page|landing\s?page|site|homepage)\s+/i, "")
+    .replace(/^(?:my|our)\s+/i, "")
+    .trim();
+
+  return subject || "your next big idea";
+};
+
 const createLocalContent = (prompt, template) => ({
   ...template.fallback,
-  description: `A polished, modern website designed for ${prompt.replace(/[.!?]+$/, "")}.`,
+  title: `Made for ${getSubject(prompt)}.`,
+  description: `A polished, modern website designed for ${getSubject(prompt)}.`,
   prompt,
   generatedBy: "local",
 });
 
-const generateWithGemini = async (prompt) => {
+const wait = (milliseconds) =>
+  new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+const generateWithGemini = async (prompt, fallback) => {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.GEMINI_MODEL)}:generateContent`;
-  let response;
-  try {
-    response = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": env.GEMINI_API_KEY,
-      },
-      signal: AbortSignal.timeout(30000),
-      body: JSON.stringify({
-        contents: [{
-          role: "user",
-          parts: [{
-            text: [
-              "Create concise content for a polished website preview from this request.",
-              "Return only JSON with these fields: name, eyebrow, title, accent, description, ctaLabel, navItems, benefits.",
-              "name is a short brand name; eyebrow is an uppercase tagline; title is a strong hero headline.",
-              "accent must be a six-digit hex color. navItems and benefits must each contain exactly three short strings.",
-              "Do not include HTML, markdown, or extra fields.",
-              `Website request: ${prompt}`,
-            ].join("\n"),
-          }],
-        }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0.7,
+  const requestBody = JSON.stringify({
+    contents: [{
+      role: "user",
+      parts: [{
+        text: [
+          "Create concise content for a polished website preview from this request.",
+          "Return only JSON with these fields: name, eyebrow, title, accent, description, ctaLabel, navItems, benefits.",
+          "name is a short brand name; eyebrow is an uppercase tagline; title is a strong hero headline.",
+          "accent must be a six-digit hex color. navItems and benefits must each contain exactly three short strings.",
+          "Include every field. Do not leave any field blank.",
+          "Do not include HTML, markdown, or extra fields.",
+          `Website request: ${prompt}`,
+        ].join("\n"),
+      }],
+    }],
+    generationConfig: {
+      responseMimeType: "application/json",
+      temperature: 0.7,
+      responseSchema: {
+        type: "OBJECT",
+        properties: {
+          name: { type: "STRING" },
+          eyebrow: { type: "STRING" },
+          title: { type: "STRING" },
+          accent: { type: "STRING" },
+          description: { type: "STRING" },
+          ctaLabel: { type: "STRING" },
+          navItems: { type: "ARRAY", items: { type: "STRING" } },
+          benefits: { type: "ARRAY", items: { type: "STRING" } },
         },
-      }),
-    });
-  } catch (error) {
-    if (error.name === "TimeoutError" || error.name === "AbortError") {
-      throw new AppError("Website generation timed out. Please try again.", 504);
+        required: [
+          "name",
+          "eyebrow",
+          "title",
+          "accent",
+          "description",
+          "ctaLabel",
+          "navItems",
+          "benefits",
+        ],
+      },
+    },
+  });
+
+  let response;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": env.GEMINI_API_KEY,
+        },
+        signal: AbortSignal.timeout(30000),
+        body: requestBody,
+      });
+    } catch (error) {
+      if (error.name === "TimeoutError" || error.name === "AbortError") {
+        throw new AppError("Website generation timed out. Please try again.", 504);
+      }
+      if (attempt === 2) {
+        throw new AppError("Unable to reach the AI provider. Please try again.", 503);
+      }
+      await wait(500 * (attempt + 1));
+      continue;
     }
-    throw new AppError("Unable to reach the AI provider. Please try again.", 503);
+
+    if (response.ok || response.status < 500 || attempt === 2) break;
+    await wait(500 * (attempt + 1));
   }
 
   if (!response.ok) {
-    const statusCode = response.status === 429 ? 503 : 502;
-    throw new AppError("The AI provider could not generate a website right now. Please try again.", statusCode);
+    if (response.status === 401 || response.status === 403) {
+      throw new AppError("Gemini rejected the API key. Check GEMINI_API_KEY in your server .env file.", 502);
+    }
+    if (response.status === 404) {
+      throw new AppError(`Gemini model "${env.GEMINI_MODEL}" was not found. Check GEMINI_MODEL in your server .env file.`, 502);
+    }
+    if (response.status === 429) {
+      throw new AppError("Gemini quota or rate limit reached. Check your Google AI Studio quota and billing.", 503);
+    }
+    if (response.status >= 500) {
+      throw new AppError(`Gemini is temporarily unavailable (HTTP ${response.status}).`, 503);
+    }
+    throw new AppError(`Gemini returned HTTP ${response.status}. Check the server logs and provider configuration.`, 502);
   }
 
   let result;
@@ -115,23 +179,33 @@ const generateWithGemini = async (prompt) => {
     throw new AppError("The AI provider returned invalid website content. Please try again.", 502);
   }
 
-  const validated = generatedContentSchema.safeParse(parsed);
-  if (!validated.success) {
-    throw new AppError("The AI provider returned incomplete website content. Please try again.", 502);
-  }
-  return validated.data;
+  return normalizeGeneratedContent(parsed, fallback);
 };
 
 export const generateWebsite = async (prompt) => {
   const template = getTemplate(prompt);
-  const content = env.GEMINI_API_KEY
-    ? await generateWithGemini(prompt)
-    : createLocalContent(prompt, template);
+  const fallback = createLocalContent(prompt, template);
+  let content = fallback;
+  let generationWarning;
+
+  if (env.GEMINI_API_KEY) {
+    try {
+      content = await generateWithGemini(prompt, fallback);
+    } catch (error) {
+      if (!(error instanceof AppError) || ![503, 504].includes(error.statusCode)) {
+        throw error;
+      }
+
+      generationWarning = `${error.message} Showing a prompt-based preview instead.`;
+      console.error(generationWarning);
+    }
+  }
 
   return {
     ...content,
     id: template.id,
     prompt,
-    generatedBy: env.GEMINI_API_KEY ? "gemini" : "local",
+    generatedBy: content.generatedBy || (env.GEMINI_API_KEY ? "gemini" : "local"),
+    ...(generationWarning ? { generationWarning } : {}),
   };
 };
