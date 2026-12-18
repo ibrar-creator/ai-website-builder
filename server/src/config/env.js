@@ -14,6 +14,7 @@ const envSchema = z.object({
   MONGODB_URI: z.string().optional(),
 
   GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
 });
 
 const result = envSchema.safeParse(process.env);

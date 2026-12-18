@@ -330,6 +330,13 @@ button {
   opacity: 0.72;
 }
 
+.generation-error {
+  margin: 8px 2px 0;
+  color: #a53d36;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
 .generate-button span:not(.spinner) {
   display: grid;
   width: 18px;

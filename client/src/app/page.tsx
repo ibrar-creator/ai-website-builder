@@ -4,6 +4,18 @@
 import { useState, type CSSProperties } from "react";
 
 type Device = "desktop" | "tablet" | "mobile";
+type GeneratedWebsite = {
+  id: string;
+  name: string;
+  eyebrow: string;
+  title: string;
+  accent: string;
+  description: string;
+  ctaLabel: string;
+  navItems: string[];
+  benefits: string[];
+  generatedBy: "gemini" | "local";
+};
 
 const icons = {
   sparkles: (
@@ -30,9 +42,39 @@ const icons = {
 };
 
 const templates = [
-  { name: "Sage", label: "Wellness", accent: "#98c78a" },
-  { name: "Studio", label: "Creative", accent: "#ec9bdb" },
-  { name: "Launch", label: "Technology", accent: "#62b7dd" },
+  {
+    id: "sage",
+    name: "Sage",
+    label: "Wellness",
+    accent: "#98c78a",
+    eyebrow: "BOTANICAL FORMULAS",
+    title: "Care for skin, naturally.",
+    ctaLabel: "Explore collection",
+    navItems: ["Shop", "About", "Journal"],
+    benefits: ["Thoughtfully made", "Consciously sourced", "Designed to last"],
+  },
+  {
+    id: "studio",
+    name: "Studio",
+    label: "Creative",
+    accent: "#ec9bdb",
+    eyebrow: "INDEPENDENT CREATIVE STUDIO",
+    title: "Ideas made visible.",
+    ctaLabel: "Discover our work",
+    navItems: ["Work", "About", "Contact"],
+    benefits: ["Made with intention", "Built around people", "Always evolving"],
+  },
+  {
+    id: "launch",
+    name: "Launch",
+    label: "Technology",
+    accent: "#62b7dd",
+    eyebrow: "FUTURE-READY SOFTWARE",
+    title: "Build what comes next.",
+    ctaLabel: "Explore the platform",
+    navItems: ["Product", "Solutions", "Company"],
+    benefits: ["Simple by design", "Ready to scale", "Made for teams"],
+  },
 ];
 
 export default function Home() {
@@ -45,14 +87,20 @@ export default function Home() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [published, setPublished] = useState(false);
   const [history, setHistory] = useState<string[]>([]);
+  const [generatedSite, setGeneratedSite] = useState<GeneratedWebsite | null>(null);
+  const [generationError, setGenerationError] = useState("");
 
   const selected = templates[selectedTemplate];
+  const preview = generatedSite?.id === selected.id
+    ? generatedSite
+    : selected;
 
   const generate = async () => {
     if (!prompt.trim()) return;
     setHistory((items) => [...items, prompt]);
     setIsGenerating(true);
     setPublished(false);
+    setGenerationError("");
 
     try {
       const response = await fetch(
@@ -63,15 +111,23 @@ export default function Home() {
           body: JSON.stringify({ prompt }),
         },
       );
-
-      if (response.ok) {
-        const result = await response.json();
-        if (result.data?.id === "studio") setSelectedTemplate(1);
-        if (result.data?.id === "launch") setSelectedTemplate(2);
-        if (result.data?.id === "sage") setSelectedTemplate(0);
+      const result = (await response.json()) as {
+        success?: boolean;
+        message?: string;
+        data?: GeneratedWebsite;
+      };
+      if (!response.ok || !result.data) {
+        throw new Error(result.message || "Website generation failed.");
       }
-    } catch {
-      // The local preview remains usable even if the API is offline.
+
+      setGeneratedSite(result.data);
+      setSelectedTemplate(Math.max(0, templates.findIndex((item) => item.id === result.data?.id)));
+    } catch (error) {
+      setGenerationError(
+        error instanceof Error
+          ? error.message
+          : "Could not connect to the website builder API.",
+      );
     } finally {
       window.setTimeout(() => setIsGenerating(false), 700);
     }
@@ -89,6 +145,8 @@ export default function Home() {
           setPrompt("");
           setProjectName("Untitled project");
           setSelectedTemplate(0);
+          setGeneratedSite(null);
+          setGenerationError("");
         }}>
           <span>{icons.plus}</span>
           New project
@@ -163,10 +221,14 @@ export default function Home() {
                 <>Generate <span>{icons.arrow}</span></>
               )}
             </button>
+            {generationError && <p className="generation-error" role="alert">{generationError}</p>}
 
             <div className="templates-heading">
               <h2>Style</h2>
-              <button onClick={() => setSelectedTemplate((selectedTemplate + 1) % templates.length)}>
+              <button onClick={() => {
+                setSelectedTemplate((selectedTemplate + 1) % templates.length);
+                setGeneratedSite(null);
+              }}>
                 Shuffle
               </button>
             </div>
@@ -175,7 +237,10 @@ export default function Home() {
                 <button
                   key={template.name}
                   className={`template-card ${selectedTemplate === index ? "selected" : ""}`}
-                  onClick={() => setSelectedTemplate(index)}
+                  onClick={() => {
+                    setSelectedTemplate(index);
+                    setGeneratedSite(null);
+                  }}
                 >
                   <span className={`template-preview template-${index}`} style={{ "--accent": template.accent } as CSSProperties}>
                     <i />
@@ -217,30 +282,28 @@ export default function Home() {
               )}
               <div className={`preview-site theme-${selectedTemplate}`}>
                 <nav className="preview-nav">
-                  <strong>{selected.name}</strong>
+                  <strong>{preview.name}</strong>
                   <div>
-                    <a>Shop</a>
-                    <a>About</a>
-                    <a>Journal</a>
+                    {preview.navItems.map((item) => <a key={item}>{item}</a>)}
                   </div>
-                  <button>Bag (0)</button>
+                  <button>{preview.ctaLabel}</button>
                 </nav>
                 <section className="preview-hero">
                   <div className="hero-copy">
-                    <p>{selectedTemplate === 0 ? "BOTANICAL FORMULAS" : selectedTemplate === 1 ? "INDEPENDENT CREATIVE STUDIO" : "FUTURE-READY SOFTWARE"}</p>
-                    <h2>{selectedTemplate === 0 ? "Care for skin, naturally." : selectedTemplate === 1 ? "Ideas made visible." : "Build what comes next."}</h2>
+                    <p>{preview.eyebrow}</p>
+                    <h2>{preview.title}</h2>
                     <button>
-                      {selectedTemplate === 0 ? "Explore collection" : "Discover our work"}
+                      {preview.ctaLabel}
                       <span>{icons.arrow}</span>
                     </button>
                   </div>
                   <div className="hero-art" aria-label="Website preview artwork">
-                    <div className="art-shape one" />
+                    <div className="art-shape one" style={{ backgroundColor: preview.accent }} />
                     <div className="art-shape two" />
                     {selectedTemplate === 0 && (
                       <div className="bottle">
                         <i />
-                        <span>SAGE<br /><small>daily serum</small></span>
+                        <span>{preview.name.toUpperCase()}<br /><small>daily essentials</small></span>
                       </div>
                     )}
                   </div>
@@ -248,15 +311,15 @@ export default function Home() {
                 <section className="preview-products">
                   <div>
                     <span>01</span>
-                    <strong>Thoughtfully made</strong>
+                    <strong>{preview.benefits[0]}</strong>
                   </div>
                   <div>
                     <span>02</span>
-                    <strong>Consciously sourced</strong>
+                    <strong>{preview.benefits[1]}</strong>
                   </div>
                   <div>
                     <span>03</span>
-                    <strong>Designed to last</strong>
+                    <strong>{preview.benefits[2]}</strong>
                   </div>
                 </section>
               </div>
