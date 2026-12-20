@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Canvas - AI Website Builder",
-  description: "Create polished websites with AI.",
+  description: "Create polished websites with AI right now.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
